@@ -38,17 +38,22 @@
     labels: { listen: 'Listen', pause: 'Pause', resume: 'Resume', stop: 'Stop reading', speed: 'Speed' },
   };
 
-  // Abbreviation-aware sentence splitter (synthesis-loop proof iteration,
-  // 2026-12-02). Returns the same array as text.split(/(?<=[.!?])\s+/)
-  // EXCEPT that it does not split after a known abbreviation or a single
-  // capital initial. The naive split cut after the dot of "Dr." and made
-  // the abbreviation its own spoken chunk — a defect the test suite
-  // documented as a DISCREPANCY rather than asserting away.
+  // Abbreviation-aware sentence splitter (synthesis-loop, 2026-12-02).
+  // Returns the same pieces as text.split(/(?<=[.!?])\s+/) EXCEPT that it
+  // does not split after a known abbreviation or a single capital initial.
+  // The naive split cut after the dot of "Dr." and made the abbreviation
+  // its own spoken chunk - a defect the test suite documented as a
+  // DISCREPANCY rather than asserting away. Cycle 1 (DeepSeek proposal,
+  // Gemini review) added the helper; cycle 2 (Gemini improvement pass,
+  // DeepSeek review) hoisted the table to factory scope. Known ambiguity,
+  // stated by the improving lane: a sentence ENDING in a listed
+  // abbreviation ("He is a Jr. He left.") is not split - the abbreviation
+  // rule takes precedence; that case is not mechanically decidable.
+  var ABBREV = {
+    'dr': 1, 'mr': 1, 'mrs': 1, 'ms': 1, 'st': 1, 'jr': 1, 'sr': 1,
+    'prof': 1, 'vs': 1, 'etc': 1, 'e.g': 1, 'i.e': 1
+  };
   function splitSentences(text) {
-    var ABBREV = {
-      'dr': 1, 'mr': 1, 'mrs': 1, 'ms': 1, 'st': 1, 'jr': 1, 'sr': 1,
-      'prof': 1, 'vs': 1, 'etc': 1, 'e.g': 1, 'i.e': 1
-    };
     var parts = [];
     var start = 0;
     var i, ch, next, m, word, j;
@@ -56,12 +61,10 @@
       ch = text.charAt(i);
       if (ch !== '.' && ch !== '?' && ch !== '!') continue;
       next = text.charAt(i + 1);
-      // Only a boundary when followed by whitespace (matches naive split).
-      if (!/\s/.test(next)) continue;
+      if (i + 1 < text.length && !/\s/.test(next)) continue;
       if (ch === '.') {
-        // The token immediately before the dot decides.
         m = /([A-Za-z.]+)$/.exec(text.slice(start, i));
-        word = m ? m[1] : '';
+        word = m ? m[1].replace(/\.$/g, '') : '';
         if (/^[A-Z]$/.test(word)) continue; // single capital initial, "J."
         if (ABBREV[word.toLowerCase()]) continue;
       }
@@ -71,7 +74,7 @@
       start = j;
       i = j - 1;
     }
-    parts.push(text.slice(start));
+    if (start < text.length) parts.push(text.slice(start));
     return parts;
   }
 
