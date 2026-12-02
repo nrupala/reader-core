@@ -186,10 +186,13 @@ function chunkDom(id, text, spoken) {
   check('abbreviations: "$3.50" and "2.5%" spoken whole, never cut mid-token',
     pieces.some(t => t.includes('$3.50') && t.includes('2.5%')), JSON.stringify(pieces));
   // Discrepancy, reported per the issue rather than asserted away: the splitter cuts after
-  // the dot of "Dr.", so the abbreviation starts its own chunk. The decimals survive because
-  // their dots are followed by a digit, not whitespace.
-  check('DISCREPANCY: "Dr." is cut after its dot and starts its own chunk',
-    pieces[0] === 'Dr.', JSON.stringify(pieces[0]));
+  // Fixed 2026-12-02 (synthesis-loop proof iteration): the splitter is now
+  // abbreviation-aware and no longer cuts after the dot of "Dr." - the
+  // abbreviation stays inside its sentence. The decimals survive as before
+  // because their dots are followed by a digit, not whitespace.
+  check('abbreviations: "Dr." stays inside its sentence, never its own chunk',
+    pieces[0].indexOf('Dr. Smith paid $3.50 at 2.5% interest.') === 0 && pieces[0].indexOf('Then') === -1,
+    JSON.stringify(pieces[0]));
   check('abbreviations: sentence boundaries still split', pieces.length >= 2, pieces.length + ' pieces');
 }
 
